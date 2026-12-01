@@ -31,18 +31,18 @@ src/
   db/
     connection.ts                # getDb()/closeDb(): better-sqlite3 singleton (DB_PATH env overrides)
     migrations.ts                # runMigrations(db): CREATE TABLE IF NOT EXISTS, idempotent
-  errors/HttpError.ts            # HttpError(status, msg), notFound(), badRequest()
+  errors/http.error.ts           # HttpError(status, msg), notFound(), badRequest()
   models/item.ts                 # domain types (Item, NewItem) used above the repository
+  schemas/item.schemas.ts        # Zod schemas for the resource (shared by routes and controller)
   middleware/
-    requestLogger.ts             # logs method/url/status/ms (silent when NODE_ENV=test)
+    request.logger.ts            # logs method/url/status/ms (silent when NODE_ENV=test)
     validate.ts                  # validate(schema, source) middleware + validated(req, schema, source)
-    errorHandler.ts              # maps err.status to response; SQLITE_CONSTRAINT_UNIQUE → 409
+    error.handler.ts             # maps err.status to response; SQLITE_CONSTRAINT_UNIQUE → 409
   routes/
-    itemSchemas.ts               # Zod schemas for the resource (shared by routes and controller)
-    itemRoutes.ts                # itemRoutes(controller): Router with validate() per route
-  controllers/itemController.ts  # HTTP only: read validated input, call service, send response
-  services/itemService.ts        # business rules; depends on an ItemStore interface; throws HttpError
-  repositories/itemRepository.ts # all SQL; typed Row → camelCase domain object
+    item.routes.ts               # itemRoutes(controller): Router with validate() per route
+  controllers/item.controller.ts # HTTP only: read validated input, call service, send response
+  services/item.service.ts       # business rules; depends on an ItemStore interface; throws HttpError
+  repositories/item.repository.ts # all SQL; typed Row → camelCase domain object
   types/express.d.ts             # adds req.validated to Express's Request type
 
 tests/
@@ -56,7 +56,7 @@ tests/
 ## Adding a resource
 
 1. Add its table to `runMigrations` in `src/db/migrations.ts`.
-2. Add `models/x.ts`, `repositories/xRepository.ts`, `services/xService.ts` (with an `XStore` interface), `controllers/xController.ts`, `routes/xSchemas.ts` and `routes/xRoutes.ts`, following `items`.
+2. Add `models/x.ts`, `schemas/x.schemas.ts`, `repositories/x.repository.ts`, `services/x.service.ts` (with an `XStore` interface), `controllers/x.controller.ts`, and `routes/x.routes.ts`, following `items`.
 3. Wire it in `src/app.ts` and mount it with `app.use('/x', xRoutes(controller))`.
 4. Add a repository test, a service test (mock store) and an integration test.
 5. Run `npm run typecheck` and `npm test`.

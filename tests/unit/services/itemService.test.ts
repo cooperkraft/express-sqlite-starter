@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ItemService, type ItemStore } from '../../../src/services/itemService';
+import { ItemService, type ItemStore } from '../../../src/services/item.service';
 import type { Item } from '../../../src/models/item';
 
 const widget: Item = { id: 1, name: 'Widget', priceCents: 100, createdAt: '2026-01-01 00:00:00' };

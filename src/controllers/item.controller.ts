@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { validated } from '../middleware/validate';
-import { createItemBody, idParams } from '../routes/itemSchemas';
-import type { ItemService } from '../services/itemService';
+import { createItemBody, idParams } from '../schemas/item.schemas';
+import type { ItemService } from '../services/item.service';
 
 // HTTP layer: read validated input, call the service, shape the response.
 // Express 5 forwards thrown errors to errorHandler, so no try/catch needed.

@@ -1,11 +1,11 @@
 import express, { type Express } from 'express';
 import type { Database } from 'better-sqlite3';
-import requestLogger from './middleware/requestLogger';
-import errorHandler from './middleware/errorHandler';
-import { ItemRepository } from './repositories/itemRepository';
-import { ItemService } from './services/itemService';
-import { ItemController } from './controllers/itemController';
-import { itemRoutes } from './routes/itemRoutes';
+import requestLogger from './middleware/request.logger';
+import errorHandler from './middleware/error.handler';
+import { ItemRepository } from './repositories/item.repository';
+import { ItemService } from './services/item.service';
+import { ItemController } from './controllers/item.controller';
+import { itemRoutes } from './routes/item.routes';
 
 export default function createApp(db: Database): Express {
   const app = express();

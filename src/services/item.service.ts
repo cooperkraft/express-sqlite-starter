@@ -1,4 +1,4 @@
-import { notFound } from '../errors/HttpError';
+import { notFound } from '../errors/http.error';
 import type { Item, NewItem } from '../models/item';
 
 // The slice of the repository this service needs. Tests pass a mock of it.

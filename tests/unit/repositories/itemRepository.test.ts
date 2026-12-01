@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import { runMigrations } from '../../../src/db/migrations';
-import { ItemRepository } from '../../../src/repositories/itemRepository';
+import { ItemRepository } from '../../../src/repositories/item.repository';
 
 describe('ItemRepository', () => {
   let repo: ItemRepository;

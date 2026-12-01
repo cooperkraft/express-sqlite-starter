@@ -1,4 +1,6 @@
-// Domain type used above the repository. Money is integer cents.
+import type { z } from 'zod';
+import type { createItemBody } from '../schemas/item.schemas';
+
 export interface Item {
   id: number;
   name: string;
@@ -6,4 +8,4 @@ export interface Item {
   createdAt: string;
 }
 
-export type NewItem = Pick<Item, 'name' | 'priceCents'>;
+export type NewItem = z.infer<typeof createItemBody>;
