@@ -1,29 +1,24 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { validate } from '../../../src/middleware/validate.js';
-
-function mockRes() {
-  const res = { status: vi.fn(), json: vi.fn() };
-  res.status.mockReturnValue(res);
-  return res;
-}
+import { validate } from '../../../src/middleware/validate';
+import { mockReq, mockRes, mockNext } from '../../helpers/mockExpress';
 
 describe('validate middleware', () => {
   const schema = z.object({ name: z.string().min(1), age: z.number().int().positive() });
 
   it('calls next() when body is valid', () => {
-    const req = { body: { name: 'Alice', age: 30 } };
+    const req = mockReq({ body: { name: 'Alice', age: 30 } });
     const res = mockRes();
-    const next = vi.fn();
+    const next = mockNext();
     validate(schema)(req, res, next);
     expect(next).toHaveBeenCalledOnce();
     expect(res.status).not.toHaveBeenCalled();
   });
 
   it('returns 400 when body is invalid', () => {
-    const req = { body: { name: '', age: -1 } };
+    const req = mockReq({ body: { name: '', age: -1 } });
     const res = mockRes();
-    const next = vi.fn();
+    const next = mockNext();
     validate(schema)(req, res, next);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String) }));
@@ -31,8 +26,8 @@ describe('validate middleware', () => {
   });
 
   it('replaces req.body with parsed (coerced) data', () => {
-    const req = { body: { name: 'Alice', age: 30 } };
-    validate(schema)(req, mockRes(), vi.fn());
+    const req = mockReq({ body: { name: 'Alice', age: 30 } });
+    validate(schema)(req, mockRes(), mockNext());
     expect(req.body).toEqual({ name: 'Alice', age: 30 });
   });
 });

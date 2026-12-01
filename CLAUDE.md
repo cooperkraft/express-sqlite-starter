@@ -5,7 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm start              # run the server (creates data/app.db automatically)
+npm start              # run the server with tsx (creates data/app.db automatically)
+npm run dev            # run with auto-restart on change
+npm run typecheck      # tsc --noEmit; run before committing
 npm test               # run all tests once
 npm run test:watch     # re-run tests on change
 npm run test:coverage  # generate coverage report
@@ -13,7 +15,7 @@ npm run test:coverage  # generate coverage report
 
 Run a single test file:
 ```bash
-npx vitest run tests/unit/services/userService.test.js
+npx vitest run tests/unit/services/userService.test.ts
 ```
 
 ## Architecture
@@ -24,14 +26,14 @@ Each layer is a plain class that receives its dependencies via constructor injec
 
 ```
 src/
-  app.js               # express factory — wires all layers together, exported for testing
-  server.js            # entry point — creates db, runs migrations, starts listen
-  config/database.js   # better-sqlite3 singleton + runMigrations()
+  app.ts               # express factory — wires all layers together, exported for testing
+  server.ts            # entry point — creates db, runs migrations, starts listen
+  config/database.ts   # better-sqlite3 singleton + runMigrations()
   middleware/
-    requestLogger.js   # logs method/url/status/ms
-    validate.js        # validate() higher-order middleware + per-route schemas
-    errorHandler.js    # 4-arity Express error handler; maps SQLITE_CONSTRAINT_UNIQUE → 409
-  routes/userRoutes.js # Router factory — receives controller instance
+    requestLogger.ts   # logs method/url/status/ms
+    validate.ts        # validate() higher-order middleware + per-route schemas
+    errorHandler.ts    # 4-arity Express error handler; maps SQLITE_CONSTRAINT_UNIQUE → 409
+  routes/userRoutes.ts # Router factory — receives controller instance
   controllers/         # HTTP layer: parse params, call service, call next(err) on throw
   services/            # Business rules: 404/409 guard logic lives here
   repositories/        # All SQL; always returns plain objects from better-sqlite3
@@ -46,5 +48,6 @@ tests/
 
 - `createApp(db)` accepts the database instance so integration tests can inject an in-memory DB.
 - `runMigrations(db)` is idempotent (`CREATE TABLE IF NOT EXISTS`) and called by both the server and test setup.
+- TypeScript, strict mode, no build step: `tsx` runs the server and Vitest runs tests directly from `.ts`. Relative imports have no extension (`moduleResolution: Bundler`). Use `import type` for type-only imports (`verbatimModuleSyntax`).
 - All files use ES module syntax (`import`/`export`). `"type": "module"` is set in package.json.
 - `better-sqlite3` is synchronous; there is no async/await in the data layer.
