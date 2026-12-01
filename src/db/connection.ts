@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, '../../../data/app.db');
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, '../../data/app.db');
 
 let db: Database.Database | null = null;
 

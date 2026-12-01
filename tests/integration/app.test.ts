@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import Database from 'better-sqlite3';
 import type { Express } from 'express';
+import { runMigrations } from '../../src/db/migrations';
 import createApp from '../../src/app';
 
 describe('App', () => {
@@ -9,6 +10,7 @@ describe('App', () => {
 
   beforeEach(() => {
     const db = new Database(':memory:');
+    runMigrations(db);
     app = createApp(db);
   });
 
