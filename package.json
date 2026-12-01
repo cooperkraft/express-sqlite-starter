@@ -1,7 +1,7 @@
 {
-  "name": "intuit-prep",
+  "name": "express-sqlite-starter",
   "version": "1.0.0",
-  "description": "",
+  "description": "Layered Express 5 + SQLite + TypeScript starter (routes → controllers → services → repositories)",
   "main": "server.ts",
   "scripts": {
     "start": "tsx server.ts",

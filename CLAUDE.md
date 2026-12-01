@@ -5,49 +5,71 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm start              # run the server with tsx (creates data/app.db automatically)
-npm run dev            # run with auto-restart on change
-npm run typecheck      # tsc --noEmit; run before committing
+npm start              # run the server on :3000 with tsx (creates data/app.db automatically)
+npm run dev            # same, restarting on file changes
 npm test               # run all tests once
 npm run test:watch     # re-run tests on change
 npm run test:coverage  # generate coverage report
+npm run typecheck      # tsc --noEmit — run after every change; tests do NOT type-check
 ```
 
 Run a single test file:
 ```bash
-npx vitest run tests/unit/services/userService.test.ts
+npx vitest run tests/unit/services/itemService.test.ts
 ```
 
 ## Architecture
 
 Layered request flow: `routes → controllers → services → repositories → SQLite`
 
-Each layer is a plain class that receives its dependencies via constructor injection, making unit testing straightforward (swap the real repo for a mock object).
+Each layer is a plain class (routes are a factory function) that receives its dependencies through the constructor, so unit tests can swap in mocks. `items` is the reference example: **copy its pattern for every new resource.**
 
 ```
+server.ts                        # entry point: creates data/, opens db, runs migrations, listens
 src/
-  app.ts               # express factory — wires all layers together, exported for testing
-  server.ts            # entry point — creates db, runs migrations, starts listen
-  config/database.ts   # better-sqlite3 singleton + runMigrations()
+  app.ts                         # createApp(db): wires repo → service → controller → routes
+  db/
+    connection.ts                # getDb()/closeDb(): better-sqlite3 singleton (DB_PATH env overrides)
+    migrations.ts                # runMigrations(db): CREATE TABLE IF NOT EXISTS, idempotent
+  errors/HttpError.ts            # HttpError(status, msg), notFound(), badRequest()
+  models/item.ts                 # domain types (Item, NewItem) used above the repository
   middleware/
-    requestLogger.ts   # logs method/url/status/ms
-    validate.ts        # validate() higher-order middleware + per-route schemas
-    errorHandler.ts    # 4-arity Express error handler; maps SQLITE_CONSTRAINT_UNIQUE → 409
-  routes/userRoutes.ts # Router factory — receives controller instance
-  controllers/         # HTTP layer: parse params, call service, call next(err) on throw
-  services/            # Business rules: 404/409 guard logic lives here
-  repositories/        # All SQL; always returns plain objects from better-sqlite3
+    requestLogger.ts             # logs method/url/status/ms (silent when NODE_ENV=test)
+    validate.ts                  # validate(schema, source) middleware + validated(req, schema, source)
+    errorHandler.ts              # maps err.status to response; SQLITE_CONSTRAINT_UNIQUE → 409
+  routes/
+    itemSchemas.ts               # Zod schemas for the resource (shared by routes and controller)
+    itemRoutes.ts                # itemRoutes(controller): Router with validate() per route
+  controllers/itemController.ts  # HTTP only: read validated input, call service, send response
+  services/itemService.ts        # business rules; depends on an ItemStore interface; throws HttpError
+  repositories/itemRepository.ts # all SQL; typed Row → camelCase domain object
+  types/express.d.ts             # adds req.validated to Express's Request type
 
 tests/
-  unit/repositories/   # in-memory SQLite, no mocks
-  unit/services/       # mock repo via vi.fn() objects
-  integration/         # full HTTP via supertest + in-memory SQLite
+  helpers/mockExpress.ts         # mockReq / mockRes / mockNext for middleware tests
+  unit/middleware/               # middleware with mock req/res
+  unit/repositories/             # real in-memory SQLite, no mocks
+  unit/services/                 # mock store built from vi.fn()
+  integration/                   # full HTTP via supertest + in-memory SQLite
 ```
+
+## Adding a resource
+
+1. Add its table to `runMigrations` in `src/db/migrations.ts`.
+2. Add `models/x.ts`, `repositories/xRepository.ts`, `services/xService.ts` (with an `XStore` interface), `controllers/xController.ts`, `routes/xSchemas.ts` and `routes/xRoutes.ts`, following `items`.
+3. Wire it in `src/app.ts` and mount it with `app.use('/x', xRoutes(controller))`.
+4. Add a repository test, a service test (mock store) and an integration test.
+5. Run `npm run typecheck` and `npm test`.
 
 ## Key conventions
 
-- `createApp(db)` accepts the database instance so integration tests can inject an in-memory DB.
-- `runMigrations(db)` is idempotent (`CREATE TABLE IF NOT EXISTS`) and called by both the server and test setup.
-- TypeScript, strict mode, no build step: `tsx` runs the server and Vitest runs tests directly from `.ts`. Relative imports have no extension (`moduleResolution: Bundler`). Use `import type` for type-only imports (`verbatimModuleSyntax`).
-- All files use ES module syntax (`import`/`export`). `"type": "module"` is set in package.json.
-- `better-sqlite3` is synchronous; there is no async/await in the data layer.
+- **Money is stored as integer cents** (`priceCents`, `price_cents INTEGER`). Never use floats for amounts. Validate with `z.number().int()`.
+- DB columns are snake_case. Each repository has a private `XRow` type and maps it to the camelCase domain type. Nothing above the repository sees raw rows.
+- Validation happens in routes with `validate(schema, 'body' | 'params' | 'query')`. Controllers read input with `validated(req, schema, source)`, which returns `z.infer<typeof schema>`. Don't read `req.params`/`req.query` directly (they're unvalidated strings, and Express 5 makes `req.query` read-only).
+- Services signal errors by throwing `HttpError`. Express 5 forwards thrown errors to `errorHandler`, so controllers need no try/catch.
+- Services depend on a small store interface, not the concrete repository, so tests can mock it with full typing.
+- Controller methods are arrow-function fields typed `RequestHandler`, so they can be passed to the router without `.bind`.
+- `createApp(db)` takes the database so tests can pass `new Database(':memory:')`. Every test that builds a db calls `runMigrations(db)`.
+- TypeScript strict mode with `noUncheckedIndexedAccess`; no `any`. No build step: `tsx` runs the server and Vitest runs `.ts` directly.
+- Relative imports have no file extension (`moduleResolution: Bundler`). Use `import type` for type-only imports (`verbatimModuleSyntax`).
+- `better-sqlite3` is synchronous: no async/await in the data layer.
