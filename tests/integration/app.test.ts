@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import Database from 'better-sqlite3';
-import { runMigrations } from '../../src/db/migrations.js';
-import createApp from '../../src/app.js';
+import type { Express } from 'express';
+import createApp from '../../src/app';
 
 describe('App', () => {
-  let app;
+  let app: Express;
 
   beforeEach(() => {
     const db = new Database(':memory:');
