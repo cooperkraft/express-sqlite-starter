@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm start              # run the server on :3000 with tsx (creates data/app.db automatically)
+npm start              # run the server on :3000 with tsx (creates data/app.db automatically; loads .env if present)
 npm run dev            # same, restarting on file changes
 npm test               # run all tests once
 npm run test:watch     # re-run tests on change
@@ -15,14 +15,14 @@ npm run typecheck      # tsc --noEmit — run after every change; tests do NOT t
 
 Run a single test file:
 ```bash
-npx vitest run tests/unit/services/itemService.test.ts
+npx vitest run tests/unit/middleware/validate.test.ts
 ```
 
 ## Architecture
 
 Layered request flow: `routes → controllers → services → repositories → SQLite`
 
-Each layer is a plain class (routes are a factory function) that receives its dependencies through the constructor, so unit tests can swap in mocks. `items` is the reference example: **copy its pattern for every new resource.**
+Each layer is a plain class (routes are a factory function) that receives its dependencies through the constructor, so unit tests can swap in mocks. **Copy this pattern for every new resource.**
 
 ```
 server.ts                        # entry point: creates data/, opens db, runs migrations, listens
@@ -30,19 +30,19 @@ src/
   app.ts                         # createApp(db): wires repo → service → controller → routes
   db/
     connection.ts                # getDb()/closeDb(): better-sqlite3 singleton (DB_PATH env overrides)
-    migrations.ts                # runMigrations(db): CREATE TABLE IF NOT EXISTS, idempotent
+    schema.sql                   # all tables: CREATE TABLE IF NOT EXISTS, idempotent
+    migrations.ts                # runMigrations(db): reads schema.sql and db.exec()s it
   errors/http.error.ts           # HttpError(status, msg), notFound(), badRequest()
-  models/item.ts                 # domain types (Item, NewItem) used above the repository
-  schemas/item.schemas.ts        # Zod schemas for the resource (shared by routes and controller)
+  models/                        # domain types (X, NewX) used above the repository
+  schemas/                       # Zod schemas for each resource (shared by routes and controller)
   middleware/
     request.logger.ts            # logs method/url/status/ms (silent when NODE_ENV=test)
     validate.ts                  # validate(schema, source) middleware + validated(req, schema, source)
     error.handler.ts             # maps err.status to response; SQLITE_CONSTRAINT_UNIQUE → 409
-  routes/
-    item.routes.ts               # itemRoutes(controller): Router with validate() per route
-  controllers/item.controller.ts # HTTP only: read validated input, call service, send response
-  services/item.service.ts       # business rules; depends on an ItemStore interface; throws HttpError
-  repositories/item.repository.ts # all SQL; typed Row → camelCase domain object
+  routes/                        # xRoutes(controller): Router with validate() per route
+  controllers/                   # HTTP only: read validated input, call service, send response
+  services/                      # business rules; depends on an XStore interface; throws HttpError
+  repositories/                  # all SQL; typed Row → camelCase domain object
   types/express.d.ts             # adds req.validated to Express's Request type
 
 tests/
@@ -55,7 +55,7 @@ tests/
 
 ## Adding a resource
 
-1. Add its table to `runMigrations` in `src/db/migrations.ts`.
+1. Add its `CREATE TABLE IF NOT EXISTS` statement to `src/db/schema.sql` (not to `migrations.ts`).
 2. Add `models/x.ts`, `schemas/x.schemas.ts`, `repositories/x.repository.ts`, `services/x.service.ts` (with an `XStore` interface), `controllers/x.controller.ts`, and `routes/x.routes.ts`, following `items`.
 3. Wire it in `src/app.ts` and mount it with `app.use('/x', xRoutes(controller))`.
 4. Add a repository test, a service test (mock store) and an integration test.
@@ -73,3 +73,4 @@ tests/
 - TypeScript strict mode with `noUncheckedIndexedAccess`; no `any`. No build step: `tsx` runs the server and Vitest runs `.ts` directly.
 - Relative imports have no file extension (`moduleResolution: Bundler`). Use `import type` for type-only imports (`verbatimModuleSyntax`).
 - `better-sqlite3` is synchronous: no async/await in the data layer.
+- Config comes from `process.env`. The `start`/`dev` scripts load `.env` via Node's `--env-file-if-exists` flag (no `dotenv`); real env vars win over `.env`. Don't call `process.loadEnvFile()` in `server.ts`: ESM imports run first, and `connection.ts` reads `DB_PATH` at import time. Add every new variable to `.env.example` (committed); `.env` is git-ignored. Tests don't load `.env`.

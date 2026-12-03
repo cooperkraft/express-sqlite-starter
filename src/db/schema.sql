@@ -1,0 +1,10 @@
+-- Idempotent: runs on every start and in every test.
+-- Add a CREATE TABLE IF NOT EXISTS statement here for every resource.
+--
+-- Example:
+--   CREATE TABLE IF NOT EXISTS widgets (
+--     id          INTEGER PRIMARY KEY AUTOINCREMENT,
+--     name        TEXT    NOT NULL UNIQUE,
+--     price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+--     created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+--   );

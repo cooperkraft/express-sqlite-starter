@@ -1,13 +1,10 @@
+import { readFileSync } from 'node:fs';
 import type { Database } from 'better-sqlite3';
 
-// Idempotent: safe to run on every start and in every test.
+// The schema lives in schema.sql next to this file. Every statement in it must
+// be idempotent (CREATE TABLE IF NOT EXISTS, etc.) so this can run on every start.
+const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
+
 export function runMigrations(db: Database): void {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS items (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      name        TEXT    NOT NULL UNIQUE,
-      price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
+  db.exec(schema);
 }
