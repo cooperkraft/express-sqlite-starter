@@ -4,17 +4,17 @@
 
 Say you're adding `widgets`. Create one file per layer, then wire it up.
 
-### 1. Migration — `src/db/migrations.ts`
+### 1. Migration — `src/db/schema.sql`
 
-```ts
-db.exec(`
-  CREATE TABLE IF NOT EXISTS widgets (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT    NOT NULL UNIQUE,
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
-  );
-`);
+Append the table to `schema.sql`. `runMigrations(db)` (in `src/db/migrations.ts`) reads this file and runs it on every start and in every test, so every statement must be idempotent (`IF NOT EXISTS`).
+
+```sql
+CREATE TABLE IF NOT EXISTS widgets (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL UNIQUE,
+  price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+  created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
 ```
 
 ### 2. Model — `src/models/widget.ts`
@@ -179,10 +179,27 @@ app.use('/widgets', widgetRoutes(widgetController));
 - **Service** (`tests/unit/services/widgetService.test.ts`) — mock store via `vi.fn()`.
 - **Integration** (`tests/integration/widgets.test.ts`) — full HTTP via supertest + in-memory SQLite.
 
+## Configuration
+
+Settings come from environment variables. For local development, copy `.env.example` to `.env` and edit it:
+
+```bash
+cp .env.example .env
+```
+
+`npm start` and `npm run dev` load `.env` if it exists (Node's built-in `--env-file-if-exists`, so no `dotenv` dependency). Variables already set in your shell take precedence over `.env`. `.env` is git-ignored; `.env.example` is committed, so add every new variable there.
+
+| Variable  | Default        | Purpose                       |
+|-----------|----------------|-------------------------------|
+| `PORT`    | `3000`         | HTTP port                     |
+| `DB_PATH` | `data/app.db`  | SQLite database file          |
+
+Tests don't read `.env`; they use an in-memory database.
+
 ## Commands
 
 ```bash
-npm start              # run on :3000
+npm start              # run on :3000 (loads .env if present)
 npm run dev            # restart on file changes
 npm test               # run all tests
 npm run typecheck      # tsc --noEmit — run after every change
